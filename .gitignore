@@ -7,3 +7,7 @@ bin/
 
 build
 build/Release
+package-lock.json
+.husky/
+**/generated/prisma
+uploads/
