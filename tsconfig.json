@@ -1,10 +1,13 @@
 {
   "compilerOptions": {
       "target": "ES2020",
-      "module": "NodeNext",
+      "module": "ESNext",
       "outDir": "./dist",
-      "moduleResolution": "NodeNext",
+      "allowImportingTsExtensions": true,
+      "rewriteRelativeImportExtensions": true,
+      "moduleResolution": "node",
       "esModuleInterop": true,
-      "forceConsistentCasingInFileNames": true
+      "forceConsistentCasingInFileNames": true,
+      "allowSyntheticDefaultImports": true      
   },
 }
