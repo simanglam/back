@@ -3,6 +3,7 @@ import { Router } from "express"
 import type { Request, Response } from "express"
 import { Prisma, Location } from "../../generated/prisma/browser.ts"
 import requireLogin from "../middlewares/requireLogin.ts"
+import { time } from "node:console"
 
 type requestCreateReq = {
     from: Location
@@ -19,9 +20,54 @@ type requestUrlParam = {
 const requestRouter: Router = Router()
 
 requestRouter.get("/", async (req: Request, res: Response) => {
-    const data = await prisma.request.findMany()
+    const startOfTheDay = new Date()
+    startOfTheDay.setHours(0, 0, 0, 0)
+    const data = await prisma.request.findMany({
+        where: {
+            time: {
+                gte: startOfTheDay,
+            },
+        },
+        select: {
+            id: true,
+            from: true,
+            to: true,
+            money: true,
+            estAttendee: true,
+            time: true,
+            attendee: {
+                select: {
+                    user: {
+                        select: {
+                            id: true,
+                            profile: {
+                                select: {
+                                    imageUrl: true,
+                                    bio: true,
+                                    nickname: true
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+        orderBy: {
+            time: "asc",
+        },
+    })
+    const notFull = data
+        .filter((r) => r.attendee.length < r.estAttendee)
+        .map((value) => {
+            return {
+                ...value,
+                isAttendee: req.session.userId
+                    ? value.attendee.filter((r) => r.user.id == req.session.userId).length != 0
+                    : false,
+            }
+        })
     res.status(200)
-    res.json(data)
+    res.json(notFull)
 })
 
 requestRouter.post("/", requireLogin, async (req: Request<any, any, requestCreateReq>, res: Response) => {
@@ -41,8 +87,12 @@ requestRouter.post("/", requireLogin, async (req: Request<any, any, requestCreat
             estAttendee: body.estAttendee,
             organizerId: userId,
             attendee: {
-                connect: {
-                    id: userId,
+                create: {
+                    user: {
+                        connect: {
+                            id: userId,
+                        },
+                    },
                 },
             },
         },
@@ -62,26 +112,21 @@ requestRouter.get("/:requestId", requireLogin, async (req: Request<requestUrlPar
             from: true,
             to: true,
             time: true,
-            organizer: {
-                select: {
-                    profile: {
-                        select: {
-                            imageUrl: true,
-                        },
-                    },
-                },
-            },
             attendee: {
                 select: {
                     user: {
                         select: {
+                            id: true,
                             profile: {
                                 select: {
                                     imageUrl: true,
+                                    bio: true,
+                                    nickname: true
                                 },
                             },
                         },
                     },
+                    arrival: true,
                 },
             },
         },
@@ -94,25 +139,54 @@ requestRouter.post("/:requestId/attend", requireLogin, async (req: Request<reque
     const requestId = Number(req.params.requestId)
     const userId = req.session.userId
     try {
-    // 使用 connectOrCreate 避免重複加入
-    const data = await prisma.request.update({
-      where: { id: requestId },
-      data: {
-        attendee: {
-          connectOrCreate: {
-            where: { requestId_userId: { requestId, userId } },
-            create: { userId },
-          },
-        },
-      },
-    })
+        // 使用 connectOrCreate 避免重複加入
+        const data = await prisma.request.update({
+            where: { id: requestId },
+            data: {
+                attendee: {
+                    connectOrCreate: {
+                        where: { requestId_userId: { requestId, userId } },
+                        create: { userId },
+                    },
+                },
+            },
+        })
 
-    res.status(200).json(data)
-  } catch (err) {
-    console.error(err)
-    res.status(400).json({ error: "Cannot join request" })
-  }
+        res.status(200).json(data)
+    } catch (err) {
+        console.error(err)
+        res.status(400).json({ error: "Cannot join request" })
+    }
+})
 
+requestRouter.post("/:requestId/arrive", requireLogin, async (req: Request<requestUrlParam>, res: Response) => {
+    const requestId = Number(req.params.requestId)
+    const userId = req.session.userId
+    try {
+        const data = await prisma.request.update({
+            where: { id: requestId },
+            data: {
+                attendee: {
+                    update: {
+                        where: {
+                            requestId_userId: {
+                                requestId,
+                                userId,
+                            },
+                        },
+                        data: {
+                            arrival: true
+                        },
+                    },
+                },
+            },
+        })
+
+        res.status(200).json(data)
+    } catch (err) {
+        console.log(err)
+        res.status(400).json({ error: "Cannot arrive request" })
+    }
 })
 
 export default requestRouter

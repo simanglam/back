@@ -11,3 +11,5 @@ package-lock.json
 .husky/
 **/generated/prisma
 uploads/
+dev.db
+db/sessions.sqlite

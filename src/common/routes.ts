@@ -18,12 +18,19 @@ router.get('/', (req: Request, res: Response) => {
     })
 })
 
+router.get('/login', async (req: Request<loginBody, any, loginBody, loginBody>, res: Response) => {
+    console.log(req.query)
+    if (req.session.userId)
+        return res.status(200).json({"id": req.session.userId, "messages": "already login"})
+    res.status(401).json({"error": ''})
+})
+
 router.post('/login', async (req: Request<any, any, loginBody>, res: Response) => {
     if (!req.body.email || !req.body.password){
         return res.status(400).json({"error": "body error"})
     }
     if (req.session.userId)
-        return res.status(200).json("Already Login")
+        return res.status(200).json({"id": req.session.userId, "messages": "already login"})
         const data = await prisma.user.findUnique({
             where: {
                 email: req.body.email,
@@ -34,7 +41,7 @@ router.post('/login', async (req: Request<any, any, loginBody>, res: Response) =
             return res.status(401).json({"error": "no user found"})
         req.session.userId = data.id
     
-    res.status(200).json("Ok")
+    res.status(200).json({"id": data.id})
 })
 
 router.post('/logout', async (req: Request<any, any, loginBody>, res: Response) => {
